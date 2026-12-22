@@ -80,14 +80,22 @@ end
 
 local function start_ocamllsp(dispatchers, config)
 	local root = (config or {}).root_dir or vim.fn.getcwd()
-
 	local server = dune_tool(root, "ocamllsp") or "ocamllsp"
+	local path = vim.env.PATH
 
 	local formatter = dune_tool(root, "ocamlformat")
+	if formatter then
+		path = vim.fs.dirname(formatter) .. ":" .. path
+	end
 
-	local env = formatter and { PATH = vim.fs.dirname(formatter) .. ":" .. vim.env.PATH } or nil
+	-- refmt och ocamlmerlin-reason ligger i samma mapp
+	local pattern = root .. "/_build/_private/default/.pkg/reason.*/target/bin/refmt"
+	local refmt = vim.fn.glob(pattern, true, true)[1]
+	if refmt then
+		path = vim.fs.dirname(refmt) .. ":" .. path
+	end
 
-	return vim.lsp.rpc.start({ server }, dispatchers, { cwd = root, env = env })
+	return vim.lsp.rpc.start({ server }, dispatchers, { cwd = root, env = { PATH = path } })
 end
 
 return {
