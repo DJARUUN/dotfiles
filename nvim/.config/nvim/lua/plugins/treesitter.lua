@@ -20,6 +20,7 @@ return {
 
 		-- add custom parser configs
 		local parser_config = require("nvim-treesitter.parsers").get_parser_configs()
+
 		for parser, config in pairs(custom_parsers) do
 			parser_config[parser] = config
 		end
