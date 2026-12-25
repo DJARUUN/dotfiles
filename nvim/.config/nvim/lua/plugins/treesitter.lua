@@ -6,6 +6,7 @@ local custom_parsers = {}
 
 return {
 	"nvim-treesitter/nvim-treesitter",
+	branch = "master",
 	event = "VeryLazy",
 	build = ":TSUpdate",
 	opts = {

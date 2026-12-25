@@ -18,5 +18,4 @@ vim.cmd([[highlight! link @markup.raw Normal]])
 vim.filetype.add({ extension = { re = "reason", rei = "reason" } })
 
 -- .bliss support
-
 vim.filetype.add({ extension = { bliss = "bliss" } })
