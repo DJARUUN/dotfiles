@@ -17,6 +17,11 @@ syntax match blissConstant /\%(true\|false\|nil\)\ze\%([ \t()\[\]";]\|$\)/
 syntax match blissNumber /-\?\d\+\%(\.\d\+\)\?\ze\%([ \t()\[\]";]\|$\)/
 syntax region blissString start=/"/ skip=/\\./ end=/"/
 syntax match blissComment /;.*/
+syntax match blissError /[)\]]/
+syntax region blissList matchgroup=blissParen start=/(/ end=/)/ contains=TOP
+syntax region blissList matchgroup=blissParen start=/\[/ end=/\]/ contains=TOP
+highlight default link blissError DiagnosticError
+highlight default link blissParen LineNr
 
 syntax sync fromstart
 
@@ -28,5 +33,6 @@ highlight default link blissConstant Constant
 highlight default link blissNumber Number
 highlight default link blissString String
 highlight default link blissComment Comment
+highlight default link blissParen LineNr
 
 let b:current_syntax = "bliss"
