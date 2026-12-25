@@ -10,5 +10,3 @@ vim.cmd([[
 	command Z w | qa
 	cabbrev wqa Z
 ]])
-
-vim.filetype.add({ extension = { re = "reason", rei = "reason" } })
