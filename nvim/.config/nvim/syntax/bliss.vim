@@ -18,13 +18,6 @@ syntax match blissNumber /-\?\d\+\%(\.\d\+\)\?\ze\%([ \t()\[\]";]\|$\)/
 syntax region blissString start=/"/ skip=/\\./ end=/"/
 syntax match blissComment /;.*/
 
-" Rainbow brackets, each level contains the next one
-syntax cluster blissCode contains=blissSymbol,blissFunction,blissIntrinsic,blissKeyword,blissOperator,blissConstant,blissNumber,blissString,blissComment
-syntax region blissLevel1 matchgroup=MiniIconsYellow start=/[(\[]/ end=/[)\]]/ contains=@blissCode,blissLevel2
-syntax region blissLevel2 matchgroup=MiniIconsPurple start=/[(\[]/ end=/[)\]]/ contained contains=@blissCode,blissLevel3
-syntax region blissLevel3 matchgroup=MiniIconsGreen start=/[(\[]/ end=/[)\]]/ contained contains=@blissCode,blissLevel4
-syntax region blissLevel4 matchgroup=MiniIconsCyan start=/[(\[]/ end=/[)\]]/ contained contains=@blissCode,blissLevel5
-syntax region blissLevel5 matchgroup=MiniIconsRed start=/[(\[]/ end=/[)\]]/ contained contains=@blissCode,blissLevel1
 syntax sync fromstart
 
 highlight default link blissFunction Function
