@@ -3,74 +3,86 @@ vim.bo.commentstring = "; %s"
 -- Lined up arguments make vim-sleuth guess the wrong indent
 vim.b.sleuth_automatic = 0
 
--- Highlights the paren you are currently standing in, like matchparen but always
+-- Highlights the brackets around the cursor, and an opening bracket that is never closed
+-- Extraneous closing brackets are done in the syntax file
 
-local match_id, match_win
+local ns = vim.api.nvim_create_namespace("bliss_brackets")
 
 local function update(ev)
-	if match_id then
-		pcall(vim.fn.matchdelete, match_id, match_win)
+	vim.api.nvim_buf_clear_namespace(0, ns, 0, -1)
 
-		match_id = nil
+	---@diagnostic disable-next-line: deprecated
+	local cursor_row, cursor_col = unpack(vim.api.nvim_win_get_cursor(0))
+
+	local function is_before_cursor(pos)
+		return pos.row < cursor_row or (pos.row == cursor_row and pos.col < cursor_col)
 	end
 
-	if ev.event == "BufLeave" or ev.event == "WinLeave" then
-		return
-	end
-	-- on an opening bracket in normal mode, only show the built-in matchparen
-	local col = vim.fn.col(".")
-
-	if vim.fn.mode() == "n" and vim.fn.getline("."):sub(col, col):match("[(%[]") then
-		return
+	local function mark(pos, group)
+		vim.api.nvim_buf_set_extmark(0, ns, pos.row - 1, pos.col, { end_col = pos.col + 1, hl_group = group })
 	end
 
-	local skip = [[synIDattr(synID(line('.'), col('.'), 0), 'name') =~# 'blissString\|blissComment']]
+	local unclosed = {}
+	local around_cursor
 
-	local open = vim.fn.searchpairpos("[([]", "", "[)\\]]", "bnW", skip)
+	for row, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+		local in_string = false
+		local escaped
 
-	local close = vim.fn.searchpairpos("[([]", "", "[)\\]]", "cnW", skip)
+		for i, char in line:gmatch('()([()%[%]";\\])') do
+			local pos = { row = row, col = i - 1 }
 
-	if open[1] > 0 and close[1] > 0 then
-		match_win = vim.api.nvim_get_current_win()
+			if in_string then
+				if i == escaped then
+					escaped = nil
+				elseif char == "\\" then
+					escaped = i + 1
+				elseif char == '"' then
+					in_string = false
+				end
+			elseif char == '"' then
+				in_string = true
+			elseif char == ";" then
+				break
+			elseif char == "(" or char == "[" then
+				table.insert(unclosed, pos)
+			elseif char == ")" or char == "]" then
+				local open = table.remove(unclosed)
 
-		match_id = vim.fn.matchaddpos("MatchParen", { open, close })
+				if open and not around_cursor and is_before_cursor(open) and not is_before_cursor(pos) then
+					around_cursor = { open, pos }
+				end
+			end
+		end
+	end
+
+	if #unclosed > 0 then
+		mark(unclosed[#unclosed], "DiagnosticError")
+	end
+
+	-- On an opening bracket in normal mode, only show the built-in matchparen
+	local on_open = vim.fn.mode() == "n"
+		and vim.api.nvim_get_current_line():sub(cursor_col + 1, cursor_col + 1):match("[(%[]")
+
+	if around_cursor and not on_open and ev.event ~= "BufLeave" and ev.event ~= "WinLeave" then
+		mark(around_cursor[1], "MatchParen")
+		mark(around_cursor[2], "MatchParen")
 	end
 end
 
+-- Clearing first so reopening the file with :e doesn't add it twice
+local group = vim.api.nvim_create_augroup("bliss_brackets", { clear = false })
+
+vim.api.nvim_clear_autocmds({ group = group, buffer = 0 })
 vim.api.nvim_create_autocmd({
 	"CursorMoved",
 	"CursorMovedI",
 	"TextChanged",
 	"TextChangedI",
+	"TextChangedP",
 	"InsertEnter",
 	"InsertLeave",
 	"BufEnter",
 	"BufLeave",
 	"WinLeave",
-}, { buffer = 0, callback = update })
-
--- Highlights extraneous opening parens, closing parens are done in syntax but this needs some simple logic not possible in regex
-
-local ns = vim.api.nvim_create_namespace("bliss_unclosed")
-
-local function mark_unclosed()
-	vim.api.nvim_buf_clear_namespace(0, ns, 0, -1)
-
-	local skip = [[synIDattr(synID(line('.'), col('.'), 0), 'name') =~# 'blissString\|blissComment']]
-
-	local cursor = vim.fn.getcurpos()
-
-	vim.fn.cursor(vim.fn.line("$"), vim.v.maxcol)
-
-	local open = vim.fn.searchpairpos("[([]", "", "[)\\]]", "bcnW", skip)
-
-	vim.fn.setpos(".", cursor)
-
-	if open[1] > 0 then
-		vim.api.nvim_buf_add_highlight(0, ns, "DiagnosticError", open[1] - 1, open[2] - 1, open[2])
-	end
-end
-
-vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI", "TextChangedP" }, { buffer = 0, callback = mark_unclosed })
-
-vim.schedule(mark_unclosed)
+}, { group = group, buffer = 0, callback = update })
